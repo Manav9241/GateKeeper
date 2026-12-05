@@ -1,27 +1,35 @@
 # GateKeeper
 
-**A self-built API gateway on Spring Boot microservices — dynamic routing, rate limiting and asynchronous analytics.**
+**A self-built, multi-tenant API gateway on Spring Boot microservices — dynamic routing, rate limiting and asynchronous analytics.**
 
 ![Java](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen)
 ![MySQL](https://img.shields.io/badge/MySQL-config-blue)
+![Flyway](https://img.shields.io/badge/Flyway-migrations-red)
 ![MongoDB](https://img.shields.io/badge/MongoDB-analytics-green)
 ![Redis](https://img.shields.io/badge/Redis-rate%20limiting-red)
 ![Kafka](https://img.shields.io/badge/Kafka-events-black)
 
-GateKeeper sits in front of backend services. Every client request passes through the gateway, which authenticates
-it, applies per-route policies and forwards it to the target service. Routes are managed through a separate service
-and reach the gateway at runtime without a restart, while every request is recorded asynchronously for analytics.
+GateKeeper sits in front of backend services. Every client request passes through the gateway, which checks it
+against its route's policies and forwards it to the target service. Several organizations (tenants) share one
+installation, each managing its own routes under its own path prefix, e.g. `/foodfast/orders/**`. Routes reach the
+gateway at runtime without a restart, and every request is recorded asynchronously for analytics.
+
+> **Status:** in development, currently at lecture 2. The design below is the target; the [Features](#features)
+> table shows what's built.
 
 ## Architecture
 
 ![GateKeeper architecture](docs/architecture.png)
 
-| Service | Port | Responsibility | Data store |
-|---|---|---|---|
-| **Smart Gateway** | 8080 | Single entry point: authentication, policies, routing, proxying | Redis |
-| **API Management** | 8081 | Users, routes and gateway policies; publishes configuration changes | MySQL |
-| **Analytics** | 8082 | Consumes access events and serves API-usage analytics | MongoDB |
+| Service | Port | Role | Responsibility | Data store |
+|---|---|---|---|---|
+| **Smart Gateway** | 8080 | Data plane | Single entry point: route matching, policies, proxying | Redis |
+| **API Management** | 8081 | Control plane | Organizations, management users, routes and policies; versions and audit records | MySQL |
+| **Analytics** | 8082 | Reporting | Consumes access events and serves API-usage statistics | MongoDB |
+
+Kafka carries two event streams: `gateway-access-events` (gateway → analytics) and `gateway-configuration-events`
+(API Management → gateway). Each service owns its data store; no service touches another's.
 
 ## Features
 
@@ -36,7 +44,7 @@ and reach the gateway at runtime without a restart, while every request is recor
 | ⏳ | Idempotent `POST` request processing |
 | ⏳ | Request path and header transformation |
 | ⏳ | Asynchronous access-event publishing through Kafka |
-| ⏳ | MySQL for structured configuration data |
+| 🚧 | MySQL for structured configuration data — schema and seed data managed by Flyway |
 | ⏳ | MongoDB for high-volume, flexible analytics events |
 | ⏳ | Filters and interceptors |
 | ⏳ | Global exception handling |
@@ -47,41 +55,70 @@ and reach the gateway at runtime without a restart, while every request is recor
 
 ## Design decisions
 
-- **Routes live in the gateway's memory.** Routing a request needs no database call, keeping the request path fast.
-- **Configuration is versioned.** Every route change is saved as a new version in MySQL rather than overwriting the
-  old one.
-- **Events signal, the gateway fetches.** On a change, API Management publishes `ROUTE_CONFIGURATION_CHANGED`; the
-  gateway then fetches the latest route from API Management and swaps its in-memory copy. Duplicate or out-of-order
-  events can't leave it with a stale route.
-- **Analytics never slows a request.** The gateway publishes access events to Kafka without waiting; the Analytics
-  service stores them separately.
-- **A store per workload.** MySQL for structured, relational configuration; MongoDB for high-volume, loosely
-  structured events; Redis for fast, shared rate-limit counters.
+- **Control plane and data plane are separate services.** API Management decides what should happen; the gateway
+  makes it happen. If API Management goes down, the gateway keeps serving the routes it already has.
+- **Routes live in the gateway's memory.** Routing a request needs no database or service call. The gateway never
+  reads MySQL; it loads routes from API Management at startup and on change.
+- **Events signal, the gateway fetches.** On a route change, API Management publishes `ROUTE_CONFIGURATION_CHANGED`;
+  the gateway then fetches the latest configuration from API Management. Duplicate or out-of-order events can't leave
+  it with a stale route.
+- **Tenant identity is explicit.** A route is identified by organization + route id, so two tenants can both have an
+  `orders` route. Each organization has one tenant admin, who can only manage that organization's routes.
+- **Management users are not customers.** Platform and tenant admins log into GateKeeper; a tenant's own customers
+  never do, and their requests carry the tenant's credentials, not GateKeeper's.
+- **History outlives the live route.** Every route change is saved as a new configuration version, and the history
+  survives the route's deletion. Versions record *what* the configuration was; audit records record *who* changed it.
+- **Analytics never slows a request.** The gateway publishes access events to Kafka without waiting for them to be
+  stored.
+- **Fail closed.** If Redis is unavailable, routes that need a Redis-backed policy are refused rather than let
+  through unchecked.
+
+**Out of scope:** service discovery and load balancing, circuit breakers and retries, response caching, body
+transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API keys and billing.
 
 ## Getting started
 
-**Prerequisites:** JDK 17+
+**Prerequisites:** JDK 17+ · MySQL (for API Management)
 
-Each service runs on its own. From a service folder:
-
-```bash
-./mvnw spring-boot:run        # Windows: .\mvnw spring-boot:run
-```
-
-Health check:
-
-```bash
-curl http://localhost:8080/health
-```
-
-```json
-{"serviceName":"Smart Gateway Service","serviceDescription":"Custom API gateway for routing, security and traffic management","appStatus":"UP"}
-```
+1. Create the API Management database. Flyway creates the tables and seed data on first start.
+   ```sql
+   CREATE DATABASE gatekeeper_management;
+   ```
+   Connection settings are in `api-management-service/src/main/resources/application.properties`
+   (default `root` / `password` on `localhost:3306`).
+2. Start each service from its own folder:
+   ```bash
+   ./mvnw spring-boot:run        # Windows: .\mvnw spring-boot:run
+   ```
+3. Check it's up. The gateway and analytics answer with the service and its status:
+   ```bash
+   curl http://localhost:8080/health
+   ```
+   ```json
+   {
+     "serviceName": "Smart Gateway Service",
+     "serviceDescription": "Custom API gateway for routing, security and traffic management",
+     "appStatus": "UP"
+   }
+   ```
+   API Management also reports its database connection and the time of the check:
+   ```bash
+   curl http://localhost:8081/health
+   ```
+   ```json
+   {
+     "serviceName": "API Management Service",
+     "serviceDescription": "Management Service for users, routes and gateway policies",
+     "serviceStatus": "Up",
+     "dbStatus": "UP",
+     "timestamp": "2026-12-05T21:40:12.345"
+   }
+   ```
 
 ## Tech stack
 
 Java 17 · Spring Boot 4.1 (Web MVC, Security / OAuth2 Resource Server, Data JPA, Data MongoDB, Data Redis, Kafka) ·
-MySQL · MongoDB · Redis · Apache Kafka · Maven · Lombok
+MySQL · Flyway · MongoDB · Redis · Apache Kafka · Maven · Lombok
 
 ## Project structure
 
@@ -89,5 +126,6 @@ MySQL · MongoDB · Redis · Apache Kafka · Maven · Lombok
 GateKeeper/
 ├── smart-gateway-service/     # dev.gatekeeper.gateway
 ├── api-management-service/    # dev.gatekeeper.management
+│   └── src/main/resources/db/migration/   # Flyway migrations (V1 schema, V2 roles, V3 platform accounts)
 └── analytics-service/         # dev.gatekeeper.analytics
 ```
