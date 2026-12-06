@@ -5,7 +5,7 @@ SELECT
     NULL,
     roles.id,
     'platform-admin',
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXNzd29yZCI6InBsYXRmb3JtLWFkbWluMTIzIn0.uj5CBWVjoksKUuvv4cJCcuafsaBzgmGRXapzEHig4kY",
+    '$2a$10$ZB9RYxfncbg2KHS5ORzSg.Mfxcle7244HOeVgSUrQbcbDpcs21sDK',
     TRUE,
     CURRENT_TIMESTAMP,
     CURRENT_TIMESTAMP
@@ -18,7 +18,7 @@ SELECT
     NULL,
     roles.id,
     'gateway-service',
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXNzd29yZCI6ImdhdGV3YXktc2VydmljZTEyMyJ9.kES9JXIBB6Y9fY8s-acsJmAnp_mnxgyY7l3BlsBays0",
+    '$2a$10$HPRus7NdTn8Io7EvNW.yLuNXgih8dpEBVw7iRB9xxm5K8D/NDieWW',
     TRUE,
     CURRENT_TIMESTAMP,
     CURRENT_TIMESTAMP

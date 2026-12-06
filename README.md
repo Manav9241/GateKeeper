@@ -15,7 +15,7 @@ against its route's policies and forwards it to the target service. Several orga
 installation, each managing its own routes under its own path prefix, e.g. `/foodfast/orders/**`. Routes reach the
 gateway at runtime without a restart, and every request is recorded asynchronously for analytics.
 
-> **Status:** in development, currently at lecture 2. The design below is the target; the [Features](#features)
+> **Status:** in development, currently at lecture 3. The design below is the target; the [Features](#features)
 > table shows what's built.
 
 ## Architecture
@@ -37,7 +37,7 @@ Kafka carries two event streams: `gateway-access-events` (gateway → analytics)
 |---|---|
 | ⏳ | Dynamic API routing |
 | ⏳ | Reverse proxying |
-| ⏳ | Authentication and route-level authorization |
+| 🚧 | Authentication and route-level authorization — API Management login issues role-based JWTs |
 | ⏳ | Redis-based rate limiting |
 | ⏳ | Correlation IDs across services |
 | ⏳ | Route-level timeouts |
@@ -114,6 +114,24 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
      "timestamp": "2026-12-05T21:40:12.345"
    }
    ```
+4. Log in to API Management with a seeded demo account (`platform-admin` / `platform-admin123`, or
+   `gateway-service` / `gateway-service123`):
+   ```bash
+   curl -X POST http://localhost:8081/api/auth/login \
+        -H "Content-Type: application/json" \
+        -d '{"username": "platform-admin", "password": "platform-admin123"}'
+   ```
+   ```json
+   {
+     "token": "eyJhbGciOiJIUzI1NiJ9...",
+     "tokenType": "Bearer",
+     "expiresInSeconds": 3600,
+     "role": "PLATFORM_ADMIN",
+     "organizationId": null
+   }
+   ```
+   Send the token as `Authorization: Bearer <token>`. `/api/platform/**`, `/api/tenant/**` and `/api/gateway/**`
+   each require the matching role.
 
 ## Tech stack
 
