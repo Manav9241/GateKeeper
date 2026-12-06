@@ -132,6 +132,16 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
    ```
    Send the token as `Authorization: Bearer <token>`. `/api/platform/**`, `/api/tenant/**` and `/api/gateway/**`
    each require the matching role.
+5. As the platform admin, onboard an organization: create it, give it a tenant admin, then activate it. The tenant
+   admin can log in only once the organization is `ACTIVE`.
+   ```bash
+   # with -H "Authorization: Bearer <token>" -H "Content-Type: application/json" on each call
+   POST  /api/platform/organizations                      {"name": "FoodFast", "slug": "foodfast"}
+   POST  /api/platform/organizations/1/tenant-admin       {"username": "foodfast-admin", "password": "foodfast123"}
+   PATCH /api/platform/organizations/1/status             {"status": "ACTIVE"}
+   ```
+   The same path also lists, reads, updates and soft-deletes organizations, and reads, updates and deletes their
+   tenant admin.
 
 ## Tech stack
 
