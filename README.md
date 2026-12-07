@@ -142,6 +142,12 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
    ```
    The same path also lists, reads, updates and soft-deletes organizations, and reads, updates and deletes their
    tenant admin.
+6. Log in as the tenant admin (`foodfast-admin` / `foodfast123`). Its token carries the organization id, so tenant
+   endpoints only ever act on that organization:
+   ```bash
+   GET /api/tenant/organization                           # own organization
+   PUT /api/tenant/organization                           {"name": "FoodFast Express"}   # rename; slug and status stay platform-controlled
+   ```
 
 ## Tech stack
 

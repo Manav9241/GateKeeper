@@ -3,6 +3,7 @@ package dev.gatekeeper.management.service;
 import dev.gatekeeper.management.dto.requestDto.OrganizationRequest;
 import dev.gatekeeper.management.dto.requestDto.OrganizationStatusRequest;
 import dev.gatekeeper.management.dto.requestDto.TenantAdminRequest;
+import dev.gatekeeper.management.dto.requestDto.TenantOrganizationRequest;
 import dev.gatekeeper.management.dto.responseDto.OrganizationResponse;
 import dev.gatekeeper.management.dto.responseDto.TenantAdminResponse;
 import dev.gatekeeper.management.entity.ManagementUser;
@@ -29,14 +30,17 @@ public class OrganizationService {
     private final ManagementUserRepository managementUserRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TenantContext tenantContext;
 
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository,
-                               RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+                               RoleRepository roleRepository, PasswordEncoder passwordEncoder,
+                               TenantContext tenantContext) {
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tenantContext = tenantContext;
     }
 
     @Transactional
@@ -175,6 +179,28 @@ public class OrganizationService {
         ManagementUser user = getTenantAdminEntity(organizationId);
 
         managementUserRepository.delete(user);
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizationResponse getOwnOrganization() {
+        return OrganizationResponse.from(tenantContext.getOrganization());
+    }
+
+    @Transactional
+    public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
+        long startedAt = System.nanoTime();
+
+        Organization organization = tenantContext.getOrganization();
+
+        if (!organization.getName().equalsIgnoreCase(request.getName())
+                && organizationRepository.existsByNameIgnoreCase(request.getName())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Organization name already exists");
+        }
+
+        organization.setName(request.getName());
+        organization.setUpdatedAt(LocalDateTime.now());
+
+        return OrganizationResponse.from(organization);
     }
 
     private ManagementUser getTenantAdminEntity(Long organizationId) {
