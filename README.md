@@ -35,7 +35,7 @@ Kafka carries two event streams: `gateway-access-events` (gateway → analytics)
 
 | | Feature |
 |---|---|
-| ⏳ | Dynamic API routing |
+| 🚧 | Dynamic API routing — API Management stores routes and serves the active ones; the gateway doesn't load them yet |
 | ⏳ | Reverse proxying |
 | 🚧 | Authentication and route-level authorization — API Management login issues role-based JWTs |
 | ⏳ | Redis-based rate limiting |
@@ -170,7 +170,8 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
    }
    ```
    Every change to a route saves a new version. Read them at `GET /api/tenant/route-versions/orders`, and the
-   organization's audit trail at `GET /api/tenant/audit-records`.
+   organization's audit trail at `GET /api/tenant/audit-records`. The gateway account reads all active routes of
+   active organizations at `GET /api/gateway/routes`.
 
 ## Tech stack
 

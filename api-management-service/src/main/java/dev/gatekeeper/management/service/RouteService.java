@@ -9,6 +9,7 @@ import dev.gatekeeper.management.dto.responseDto.RouteVersionResponse;
 import dev.gatekeeper.management.entity.ApiRoute;
 import dev.gatekeeper.management.entity.ControlPlaneAuditRecord;
 import dev.gatekeeper.management.entity.Organization;
+import dev.gatekeeper.management.entity.OrganizationStatus;
 import dev.gatekeeper.management.entity.RouteConfigurationVersion;
 import dev.gatekeeper.management.entity.RouteHeaderRule;
 import dev.gatekeeper.management.exception.ApiException;
@@ -165,6 +166,11 @@ public class RouteService {
             response.add(RouteVersionResponse.from(version));
         }
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RouteResponse> findAllActiveForGateway() {
+        return toResponses(apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE));
     }
 
     private ApiRoute getOwnedRoute(Long id, Long organizationId) {
