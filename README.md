@@ -173,6 +173,10 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
    organization's audit trail at `GET /api/tenant/audit-records`. The gateway account reads all active routes of
    active organizations at `GET /api/gateway/routes`.
 
+**Admin UI:** API Management also serves a browser UI at `http://localhost:8081/` for platform and tenant admins. It
+covers organizations, routes, version history and audit records. For now, a new organization's first tenant admin has
+to be created through the API (step 5).
+
 ## Tech stack
 
 Java 17 · Spring Boot 4.1 (Web MVC, Security / OAuth2 Resource Server, Data JPA, Data MongoDB, Data Redis, Kafka) ·
