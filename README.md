@@ -44,11 +44,11 @@ Kafka carries two event streams: `gateway-access-events` (gateway → analytics)
 | ⏳ | Idempotent `POST` request processing |
 | ⏳ | Request path and header transformation |
 | ⏳ | Asynchronous access-event publishing through Kafka |
-| 🚧 | MySQL for structured configuration data — schema and seed data managed by Flyway |
+| ✅ | MySQL for structured configuration data — organizations, routes, versions and audit records; schema managed by Flyway |
 | ⏳ | MongoDB for high-volume, flexible analytics events |
 | ⏳ | Filters and interceptors |
 | ⏳ | Global exception handling |
-| 🚧 | AOP-based administrative auditing — organization changes are recorded with actor, action, duration and correlation ID; not AOP yet |
+| 🚧 | AOP-based administrative auditing — organization and route changes are recorded with actor, action, duration and correlation ID; not AOP yet |
 | ⏳ | Separation of the request-processing path from background processing |
 
 ✅ done · 🚧 in progress · ⏳ planned
@@ -148,6 +148,29 @@ transformation, WebSocket/gRPC/GraphQL, file streaming, TLS termination, API key
    GET /api/tenant/organization                           # own organization
    PUT /api/tenant/organization                           {"name": "FoodFast Express"}   # rename; slug and status stay platform-controlled
    ```
+7. Configure a route. The path must start with the organization's slug:
+   ```bash
+   POST /api/tenant/routes
+   ```
+   ```json
+   {
+     "routeId": "orders",
+     "name": "FoodFast Orders",
+     "pathPattern": "/foodfast/orders/**",
+     "targetBaseUrl": "http://localhost:8093",
+     "targetPathPrefix": "/orders",
+     "allowedMethods": ["GET", "POST"],
+     "requestsPerMinute": 100,
+     "responseTimeoutMs": 3000,
+     "idempotencyEnabled": true,
+     "active": true,
+     "headerRules": [
+       { "direction": "REQUEST", "action": "ADD", "headerName": "X-Tenant-ID", "headerValue": "foodfast" }
+     ]
+   }
+   ```
+   Every change to a route saves a new version. Read them at `GET /api/tenant/route-versions/orders`, and the
+   organization's audit trail at `GET /api/tenant/audit-records`.
 
 ## Tech stack
 
