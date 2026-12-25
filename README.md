@@ -15,7 +15,7 @@ against its route's policies and forwards it to the target service. Several orga
 installation, each managing its own routes under its own path prefix, e.g. `/foodfast/orders/**`. Routes reach the
 gateway at runtime without a restart, and every request is recorded asynchronously for analytics.
 
-> **Status:** in development, currently at lecture 4. The design below is the target; the [Features](#features)
+> **Status:** in development. The design below is the target; the [Features](#features)
 > table shows what's built.
 
 ## Architecture
